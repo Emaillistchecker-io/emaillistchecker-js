@@ -1,0 +1,40 @@
+{
+  "name": "@emaillistchecker/js",
+  "version": "1.0.0",
+  "description": "Official Browser JavaScript SDK for EmailListChecker email verification API",
+  "main": "src/emaillistchecker.js",
+  "module": "src/emaillistchecker.js",
+  "types": "src/emaillistchecker.d.ts",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Emaillistchecker-io/emaillistchecker-js.git"
+  },
+  "keywords": [
+    "email",
+    "verification",
+    "validation",
+    "checker",
+    "email-validation",
+    "email-verification",
+    "api",
+    "sdk",
+    "emaillistchecker",
+    "browser",
+    "javascript",
+    "fetch"
+  ],
+  "author": "EmailListChecker <developers@emaillistchecker.io>",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/Emaillistchecker-io/emaillistchecker-js/issues"
+  },
+  "homepage": "https://emaillistchecker.io",
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE"
+  ]
+}
