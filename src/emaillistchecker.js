@@ -175,6 +175,117 @@ class EmailListChecker {
   }
 
   /**
+   * Upload file for batch verification (CSV, TXT, or XLSX)
+   * @param {File|Blob} file - File object from input or Blob
+   * @param {string|null} name - Name for this batch
+   * @param {string|null} callbackUrl - Webhook URL for completion notification
+   * @param {boolean} autoStart - Start verification immediately
+   * @returns {Promise<Object>} Batch submission result
+   */
+  async verifyBatchFile(file, name = null, callbackUrl = null, autoStart = true) {
+    const url = `${this.baseUrl}/verify/batch/upload`;
+
+    // Create FormData for file upload
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('auto_start', autoStart.toString());
+
+    if (name) {
+      formData.append('name', name);
+    }
+
+    if (callbackUrl) {
+      formData.append('callback_url', callbackUrl);
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${this.apiKey}`,
+          'Accept': 'application/json',
+          'User-Agent': 'EmailListChecker-JS/1.0.0'
+          // Note: Don't set Content-Type - browser will set it with boundary for multipart
+        },
+        body: formData,
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
+      const data = response.headers.get('content-type')?.includes('application/json')
+        ? await response.json()
+        : await response.text();
+
+      if (!response.ok) {
+        const statusCode = response.status;
+
+        // Handle rate limiting
+        if (statusCode === 429) {
+          const retryAfter = parseInt(response.headers.get('Retry-After') || '60');
+          throw new RateLimitError(
+            `Rate limit exceeded. Retry after ${retryAfter} seconds`,
+            retryAfter,
+            statusCode,
+            data
+          );
+        }
+
+        // Handle authentication errors
+        if (statusCode === 401) {
+          throw new AuthenticationError(
+            data.error || 'Invalid API key',
+            statusCode,
+            data
+          );
+        }
+
+        // Handle insufficient credits
+        if (statusCode === 402) {
+          throw new InsufficientCreditsError(
+            data.error || 'Insufficient credits',
+            statusCode,
+            data
+          );
+        }
+
+        // Handle validation errors
+        if (statusCode === 422) {
+          throw new ValidationError(
+            data.message || 'Validation error',
+            statusCode,
+            data
+          );
+        }
+
+        // Handle other API errors
+        throw new ApiError(
+          data.error || `API error: ${statusCode}`,
+          statusCode,
+          data
+        );
+      }
+
+      return data.data || data;
+    } catch (error) {
+      clearTimeout(timeoutId);
+
+      if (error.name === 'AbortError') {
+        throw new EmailListCheckerError(`Request timeout after ${this.timeout}ms`);
+      }
+
+      if (error instanceof EmailListCheckerError) {
+        throw error;
+      }
+
+      throw new EmailListCheckerError(`Request failed: ${error.message}`);
+    }
+  }
+
+  /**
    * Get batch verification status
    * @param {number} batchId - Batch ID
    * @returns {Promise<Object>} Batch status

@@ -143,6 +143,130 @@ async function verifyBatch() {
 verifyBatch();
 ```
 
+### Batch Verification with File Upload
+
+You can also upload CSV, TXT, or XLSX files directly from the browser:
+
+```html
+<!DOCTYPE html>
+<html>
+<head>
+    <title>File Upload Example</title>
+</head>
+<body>
+    <h1>Email List Verification</h1>
+
+    <input type="file" id="emailFile" accept=".csv,.txt,.xlsx,.xls">
+    <input type="text" id="listName" placeholder="List name (optional)">
+    <button onclick="uploadFile()">Upload & Verify</button>
+
+    <div id="status"></div>
+
+    <script src="https://cdn.jsdelivr.net/gh/Emaillistchecker-io/emaillistchecker-js@main/src/emaillistchecker.js"></script>
+    <script>
+        const client = new EmailListChecker('your_api_key');
+
+        async function uploadFile() {
+            const fileInput = document.getElementById('emailFile');
+            const listName = document.getElementById('listName').value || null;
+            const statusDiv = document.getElementById('status');
+
+            if (!fileInput.files.length) {
+                alert('Please select a file');
+                return;
+            }
+
+            try {
+                statusDiv.textContent = 'Uploading file...';
+
+                // Upload file for verification
+                const batch = await client.verifyBatchFile(
+                    fileInput.files[0],
+                    listName,
+                    null,    // callback URL (optional)
+                    true     // auto-start verification
+                );
+
+                console.log(`Batch ID: ${batch.id}`);
+                console.log(`Total emails: ${batch.total_emails}`);
+
+                statusDiv.textContent = `Batch created! ID: ${batch.id}. Checking progress...`;
+
+                // Check progress
+                let status;
+                do {
+                    await new Promise(resolve => setTimeout(resolve, 5000));
+                    status = await client.getBatchStatus(batch.id);
+                    statusDiv.textContent = `Progress: ${status.progress}% (${status.processed_emails}/${status.total_emails})`;
+                } while (status.status !== 'completed');
+
+                // Download results (only valid emails)
+                const results = await client.getBatchResults(batch.id, 'json', 'valid');
+
+                statusDiv.textContent = `Completed! Valid emails: ${status.valid_emails}`;
+                console.log('Valid emails:', results.data);
+
+            } catch (error) {
+                console.error('Error:', error);
+                statusDiv.textContent = `Error: ${error.message}`;
+            }
+        }
+    </script>
+</body>
+</html>
+```
+
+**JavaScript-only example:**
+
+```javascript
+const client = new EmailListChecker('your_api_key');
+
+async function uploadAndVerify(file) {
+    try {
+        // Upload file for batch verification
+        const batch = await client.verifyBatchFile(file, 'My Email List');
+
+        console.log(`Batch ID: ${batch.id}`);
+        console.log(`Total emails: ${batch.total_emails}`);
+
+        // Check progress
+        let status;
+        do {
+            await new Promise(resolve => setTimeout(resolve, 5000));
+            status = await client.getBatchStatus(batch.id);
+            console.log(`Progress: ${status.progress}%`);
+        } while (status.status !== 'completed');
+
+        // Download results
+        const results = await client.getBatchResults(batch.id, 'json', 'valid');
+        console.log(`Valid emails: ${status.valid_emails}`);
+
+        return results.data;
+    } catch (error) {
+        console.error('Error:', error.message);
+        throw error;
+    }
+}
+
+// Get file from input element
+const fileInput = document.querySelector('#fileInput');
+fileInput.addEventListener('change', async (e) => {
+    if (e.target.files.length > 0) {
+        await uploadAndVerify(e.target.files[0]);
+    }
+});
+```
+
+**Supported file formats:**
+- CSV (.csv) - Comma-separated values
+- TXT (.txt) - Plain text, one email per line
+- Excel (.xlsx, .xls) - Excel spreadsheet
+
+**File requirements:**
+- Max file size: 10MB
+- Max emails: 10,000 per file
+- Files are automatically parsed to extract emails
+
 ### Email Finder
 
 ```javascript
